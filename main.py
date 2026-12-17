@@ -37,8 +37,6 @@ def solve_one(n, grid, ineq):
         below[v] = (1 << v) - 2 if v > 1 else 0
         above[v] = full & ~((1 << (v + 1)) - 1)
 
-    degree = [len(adj[i]) for i in range(cells)]
-
     # Rows and columns, for hidden-single sweeps.
     units = []
     for r in range(n):
@@ -137,21 +135,19 @@ def solve_one(n, grid, ineq):
             return True
 
     def search(dom):
-        # Branch on the open cell with fewest candidates (MRV),
-        # breaking ties towards the most constrained cell.
+        # Branch on the first open cell with fewest candidates (MRV);
+        # a two-candidate cell cannot be beaten, so stop scanning there.
         best = -1
         best_cnt = 99
-        best_deg = -1
         for i in range(cells):
             d = dom[i]
             if d & (d - 1):
                 cnt = d.bit_count()
-                if cnt < best_cnt or (cnt == best_cnt and degree[i] > best_deg):
+                if cnt < best_cnt:
                     best = i
                     best_cnt = cnt
-                    best_deg = degree[i]
-                    if cnt == 2 and degree[i] >= 4:
-                        pass
+                    if cnt == 2:
+                        break
         if best < 0:
             return dom
         d = dom[best]
