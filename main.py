@@ -39,11 +39,25 @@ def solve_one(n, grid, ineq):
 
     degree = [len(adj[i]) for i in range(cells)]
 
+    # Rows and columns, for hidden-single sweeps.
+    units = []
+    for r in range(n):
+        units.append([r * n + c for c in range(n)])
+        units.append([k * n + r for k in range(n)])
+    row_of = [i // n for i in range(cells)]
+    col_of = [i % n for i in range(cells)]
+
     def propagate(dom, stack):
         # Queue-driven arc consistency: singleton elimination in rows and
         # columns, plus inequality bound trimming through empty cells.
-        while stack:
+        # Units touched since the last sweep get a hidden-single pass:
+        # a value with only one home left in its row/column is forced.
+        dirty = bytearray(2 * n)
+        while True:
+         while stack:
             c = stack.pop()
+            dirty[2 * row_of[c]] = 1
+            dirty[2 * col_of[c] + 1] = 1
             d = dom[c]
             if not d:
                 return False
@@ -95,7 +109,32 @@ def solve_one(n, grid, ineq):
                         dom[c] = new_c
                         d = new_c
                         stack.append(c)
-        return True
+         changed = False
+         for ui in range(2 * n):
+            if not dirty[ui]:
+                continue
+            dirty[ui] = 0
+            seen_once = 0
+            seen_more = 0
+            for i in units[ui]:
+                d = dom[i]
+                seen_more |= seen_once & d
+                seen_once |= d
+            if seen_once != full:
+                return False
+            singles = seen_once & ~seen_more
+            while singles:
+                bit = singles & -singles
+                singles ^= bit
+                for i in units[ui]:
+                    if dom[i] & bit:
+                        if dom[i] != bit:
+                            dom[i] = bit
+                            stack.append(i)
+                            changed = True
+                        break
+         if not changed:
+            return True
 
     def search(dom):
         # Branch on the open cell with fewest candidates (MRV),
